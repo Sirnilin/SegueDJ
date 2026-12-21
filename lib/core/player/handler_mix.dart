@@ -116,6 +116,9 @@ extension HandlerMix on SegueAudioHandler {
           _fx.mpvSpeedAt(_tempo).toStringAsFixed(6),
         );
         await native.setProperty('af', _fx.mpvAf);
+        // Not 'ao': two AudioTrack outputs at once crash this libmpv (one
+        // reopening frees what the other's thread still uses), so the
+        // second player stays on its default output.
       }
       _tailNormGain = _normGain;
       // The second player waits, silent and paused, a little ahead of this
@@ -164,16 +167,19 @@ extension HandlerMix on SegueAudioHandler {
       // small steps: each player applies a change at its own next block,
       // a moment apart, and a small step leaves no audible dip or bump.
       // The tail goes up before the main one comes down each time.
-      final full = volume.value * _sleep.gain * _tailNormGain * 100;
+      // On phones a change reaches the speaker only after the sound
+      // output's buffer, and each player gets there at its own moment: a
+      // quick swap could have both at full for a moment, the same song
+      // twice as loud. Spread over most of a second, they stay level.
       final edge = _edgeGain;
-      const steps = 16;
+      final mobile = Platform.isAndroid || Platform.isIOS;
+      final steps = mobile ? 24 : 16;
+      final pause = Duration(milliseconds: mobile ? 30 : 12);
       for (var k = 1; k <= steps; k++) {
-        await tail.setVolume(full * k / steps);
+        await _tailVolume(tail, k / steps);
         _edgeGain = edge * (1 - k / steps);
         await _applyVolume();
-        if (k < steps) {
-          await Future<void>.delayed(const Duration(milliseconds: 12));
-        }
+        if (k < steps) await Future<void>.delayed(pause);
       }
       _mixOldEnd = _trimEnd ?? mediaItem.value?.duration;
       if (token != _loadToken) return;
@@ -358,13 +364,7 @@ extension HandlerMix on SegueAudioHandler {
       _mixProgress = x;
       _edgeGain = math.sin(x * math.pi / 2);
       _applyVolume();
-      tail.setVolume(
-        volume.value *
-            _sleep.gain *
-            _tailNormGain *
-            100 *
-            math.cos(x * math.pi / 2),
-      );
+      _tailVolume(tail, math.cos(x * math.pi / 2));
       if (x >= 1) {
         _mixProgress = 0;
         t.cancel();
@@ -498,13 +498,7 @@ extension HandlerMix on SegueAudioHandler {
       _mixProgress = x;
       _edgeGain = math.sin(x * math.pi / 2);
       _applyVolume();
-      tail.setVolume(
-        volume.value *
-            _sleep.gain *
-            _tailNormGain *
-            100 *
-            math.cos(x * math.pi / 2),
-      );
+      _tailVolume(tail, math.cos(x * math.pi / 2));
       // Beat lock: where each song is within its beat.
       final heard = pts;
       readPts();

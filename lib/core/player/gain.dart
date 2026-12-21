@@ -11,6 +11,16 @@ abstract final class Gain {
   /// down a little and quiet ones (old records, acoustic) come up.
   static const targetDb = 6.0;
 
+  /// mpv's `volume` property (0–100) for the user's [volume] (0–1) times
+  /// [gain], an amplitude factor. mpv turns its volume into gain cubically
+  /// ((v/100)³): right for the slider, which goes through as is, but fades,
+  /// crossfades and levelling are amplitudes, so they go in as cube roots.
+  /// Passed in straight, a crossfade's sin/cos became sin³/cos³: the new
+  /// song stayed inaudible for half the fade, then shot up, with a hole in
+  /// the middle; levelling by −6 dB came out as −18 dB.
+  static double mpvVolume(double volume, double gain) =>
+      volume * 100 * math.pow(math.max(0.0, gain), 1 / 3).toDouble();
+
   /// The correction for a track [loudnessDb] loud (1 = as is). Up by at
   /// most 3 dB: more would distort without a limiter.
   static double level(double? loudnessDb) {

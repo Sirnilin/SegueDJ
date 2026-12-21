@@ -3,7 +3,12 @@ part of 'player_handler.dart';
 /// Volume: the user's, loudness levelling, fades at track edges.
 extension HandlerVolume on SegueAudioHandler {
   Future<void> _applyVolume() => _player.setVolume(
-    volume.value * _edgeGain * _sleep.gain * _normGain * 100,
+    Gain.mpvVolume(volume.value, _edgeGain * _sleep.gain * _normGain),
+  );
+
+  /// The second player (the outgoing song in a mix) at [gain].
+  Future<void> _tailVolume(Player tail, double gain) => tail.setVolume(
+    Gain.mpvVolume(volume.value, _sleep.gain * _tailNormGain * gain),
   );
 
   double _gainFor(Track track, double? loudnessDb) {

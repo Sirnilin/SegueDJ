@@ -69,7 +69,21 @@ extension HandlerQueue on SegueAudioHandler {
     Future<List<Track>> Function() more, {
     required String title,
   }) async {
-    await playList(first, 0);
+    final now = current;
+    if (_out == null && now != null && first.first.key == now.key) {
+      // The wave starts from the song that's playing: it goes on where it
+      // is, only what comes after changes.
+      playContext.value = null;
+      _tracks
+        ..clear()
+        ..add(now)
+        ..addAll(first.skip(1));
+      _index = 0;
+      _queueChanged();
+      if (!isPlaying) await play();
+    } else {
+      await playList(first, 0);
+    }
     _refill = more;
     waveTitle.value = title;
   }

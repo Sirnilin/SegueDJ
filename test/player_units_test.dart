@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:segue/core/player/gain.dart';
@@ -52,6 +55,27 @@ void main() {
         start: const Duration(seconds: 10),
       );
       expect(g, 0.05);
+    });
+
+    // mpv: gain = (volume / 100)³.
+    double heard(double v, double gain) =>
+        math.pow(Gain.mpvVolume(v, gain) / 100, 3).toDouble();
+
+    test('mpvVolume: gains come out as the amplitude they are', () {
+      expect(Gain.mpvVolume(1, 1), closeTo(100, 1e-9));
+      expect(Gain.mpvVolume(0.5, 1), closeTo(50, 1e-9)); // the slider as is
+      expect(heard(1, 0.5), closeTo(0.5, 1e-9));
+      expect(heard(1, Gain.level(12)), closeTo(Gain.level(12), 1e-9));
+      expect(Gain.mpvVolume(1, 0), 0);
+      expect(Gain.mpvVolume(1, -0.1), 0);
+    });
+
+    test('mpvVolume: an equal-power crossfade keeps its power', () {
+      for (var x = 0.0; x <= 1; x += 0.1) {
+        final a = heard(1, math.sin(x * math.pi / 2));
+        final b = heard(1, math.cos(x * math.pi / 2));
+        expect(a * a + b * b, closeTo(1, 1e-9));
+      }
     });
   });
 
