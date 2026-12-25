@@ -33,8 +33,8 @@ bool isNewer(String a, String b) {
 }
 
 /// The latest GitHub release if it is newer than this build, else null.
-Future<AppUpdate?> checkForUpdate({http.Client? client}) =>
-    checkForUpdateFrom(appVersion, client: client);
+// The upstream installer would replace this local fork.
+Future<AppUpdate?> checkForUpdate({http.Client? client}) async => null;
 
 /// The latest release if it is newer than [current].
 Future<AppUpdate?> checkForUpdateFrom(

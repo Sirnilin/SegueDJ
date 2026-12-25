@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "fm.segue" "\0"
-            VALUE "FileDescription", "segue" "\0"
+            VALUE "FileDescription", "Segue DJ (local fork)" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "segue" "\0"
+            VALUE "InternalName", "SegueDJ" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 fm.segue. All rights reserved." "\0"
-            VALUE "OriginalFilename", "segue.exe" "\0"
-            VALUE "ProductName", "segue" "\0"
+            VALUE "OriginalFilename", "SegueDJ.exe" "\0"
+            VALUE "ProductName", "SegueDJ" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

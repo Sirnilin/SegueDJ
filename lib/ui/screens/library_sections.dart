@@ -111,6 +111,27 @@ class _LocalFiles extends ConsumerWidget {
                   icon: const Icon(Icons.create_new_folder_rounded),
                   label: Text('Добавить папку'.tr),
                 ),
+                if (Platform.isWindows)
+                  FilledButton.tonalIcon(
+                    onPressed: () async {
+                      await ref.read(playerProvider).pause();
+                      if (!context.mounted) return;
+                      await Navigator.of(context, rootNavigator: true).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => Theme(
+                            data: studioTheme(),
+                            child: StudioScreen(
+                              initial: tracks.length <= 20
+                                  ? tracks.map((t) => t.id).toList()
+                                  : const [],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.graphic_eq_rounded),
+                    label: const Text('Segue DJ'),
+                  ),
                 for (final f in folders)
                   InputChip(
                     avatar: const Icon(Icons.folder_rounded, size: 18),

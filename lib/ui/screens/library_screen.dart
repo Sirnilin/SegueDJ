@@ -8,7 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../../core/library/library.dart';
+
 import 'package:segue_core/track.dart';
+
 import '../theme/theme.dart';
 import '../../core/downloads/downloads.dart';
 import '../widgets/collection.dart';
@@ -23,6 +25,8 @@ import 'album_screen.dart';
 import 'playlist_screen.dart';
 import '../widgets/artwork.dart';
 import 'settings_screen.dart';
+import 'studio_screen.dart';
+import '../../core/player/player.dart';
 
 import 'package:segue_core/l10n.dart';
 
@@ -36,7 +40,7 @@ enum LibrarySection { liked, playlists, albums, downloaded, local, history }
 
 /// Which library section is open; the sidebar and home cards can set it.
 final librarySectionProvider = StateProvider<LibrarySection>(
-  (ref) => LibrarySection.liked,
+  (ref) => Platform.isWindows ? LibrarySection.local : LibrarySection.liked,
 );
 
 class LibraryScreen extends ConsumerWidget {
@@ -161,4 +165,3 @@ class LibraryScreen extends ConsumerWidget {
     );
   }
 }
-

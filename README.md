@@ -1,3 +1,5 @@
+> **Segue DJ · Windows preview** — Local fork of Segue v0.3.45. Read [СТАРТ.md](СТАРТ.md) for the new offline mixer and build options. The original download links below point to upstream Segue.
+
 <p align="center">
   <a href="https://segue-app.github.io/segue/"><img src="assets/readme/en/hero.webp" width="100%" alt="Segue: one player for all your music, on desktop and phone"></a>
 </p>

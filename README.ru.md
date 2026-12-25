@@ -1,3 +1,5 @@
+> **Segue DJ для Windows**. В этом форке есть отдельная [инструкция для автодиджея](СТАРТ.md). Ссылки на скачивание ниже ведут к оригинальной версии Segue.
+
 <p align="center">
   <a href="https://segue-app.github.io/segue/"><img src="assets/readme/ru/hero.webp" width="100%" alt="Segue: один плеер для всей твоей музыки — на компьютере и телефоне"></a>
 </p>

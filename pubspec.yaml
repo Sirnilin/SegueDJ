@@ -116,6 +116,19 @@ flutter:
     - assets/google_fonts/
     # Bank QR codes for "Support the author" (shown without the network).
     - assets/support/
+  fonts:
+    - family: StudioManrope
+      fonts:
+        - asset: assets/google_fonts/Manrope-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/Manrope-Medium.ttf
+          weight: 500
+        - asset: assets/google_fonts/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/Manrope-Bold.ttf
+          weight: 700
+        - asset: assets/google_fonts/Manrope-ExtraBold.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

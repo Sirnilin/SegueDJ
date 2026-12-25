@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import '../../core/lights/light_devices.dart';
 
@@ -41,11 +42,15 @@ import '../widgets/slow_ticker.dart';
 import 'package:segue_core/l10n.dart';
 
 import '../../core/share/track_link.dart';
+
 import 'package:segue_sources/stand_in.dart';
+
 import '../widgets/volume_slider.dart';
 import '../../core/sources/sources.dart';
+
 import 'package:segue_sources/youtube_source.dart';
 import 'package:segue_core/track.dart';
+
 import '../../core/lights/lights.dart';
 import '../../core/integrations/integrations.dart';
 
@@ -72,7 +77,7 @@ class Shell extends ConsumerStatefulWidget {
 }
 
 class _ShellState extends ConsumerState<Shell> {
-  int _tab = 0;
+  int _tab = Platform.isWindows ? 2 : 0;
 
   /// 0 Home, 1 Search, 2 Library, 3 Devices, 4 Settings.
   final _navigators = List.generate(5, (_) => GlobalKey<NavigatorState>());
@@ -580,4 +585,3 @@ List<(IconData, IconData, String)> get _items => [
   (Icons.search_rounded, Icons.search_rounded, 'Поиск'.tr),
   (Icons.library_music_rounded, Icons.library_music_outlined, 'Библиотека'.tr),
 ];
-

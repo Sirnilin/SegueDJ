@@ -4,7 +4,7 @@ project(segue LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "segue")
+set(BINARY_NAME "SegueDJ")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -56,6 +56,14 @@ add_subdirectory("runner")
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+
+# Optional offline build with the same SMTC bridge as the upstream tag.
+# Normal builds use smtc_windows' Rust toolchain as before.
+if(DEFINED ENV{SEGUE_SMTC_DLL} AND TARGET smtc_windows_cargokit)
+  set_property(TARGET smtc_windows_cargokit PROPERTY EXCLUDE_FROM_ALL TRUE)
+  file(TO_CMAKE_PATH "$ENV{SEGUE_SMTC_DLL}" DJ_SMTC)
+  configure_file("${DJ_SMTC}" "${CMAKE_BINARY_DIR}/plugins/smtc_windows/Release/smtc_windows.dll" COPYONLY)
+endif()
 
 
 # === Installation ===
