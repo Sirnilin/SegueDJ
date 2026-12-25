@@ -45,10 +45,16 @@ void main() {
     }
     dir.deleteSync();
   });
-  Tune make(double bpm, {bool weak = false, int key = 0, String? name}) {
+  Tune make(
+    double bpm, {
+    bool weak = false,
+    int key = 0,
+    String? name,
+    double phase = 0,
+  }) {
     final g = BeatGrid(
       bpm: bpm,
-      firstBeat: 0,
+      firstBeat: phase,
       downbeat: 0,
       confidence: weak ? .2 : .98,
       energy: -16,
@@ -153,6 +159,13 @@ void main() {
     expect(p.effect, Move.drop);
     expect(p.atA + p.length / 2, 18);
     expect(p.atB + p.length / 2, 6);
+  });
+  test('A bar just beyond EOF cannot overrun the outgoing track', () {
+    final a = make(120, phase: 18 / hz), b = make(120);
+    final link = planLink(a, b, choice(), 0);
+    expect(link.locked, isTrue);
+    expect(frames(link.atA) + frames(link.length), a.framesCount);
+    expect(mixPair(a, b, link, .72).length, frames(link.length) * 2);
   });
   test('WSOLA preserves pitch and stereo at either boundary', () {
     final source = Int16List(frames(2) * 2);

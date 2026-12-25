@@ -397,7 +397,9 @@ Link planLink(Tune a, Tune b, Choice c, int index, {double consumed = 0}) {
   if (seconds < bar) return fallback('Короткий фрагмент');
   final bars = m.max(1, (seconds / bar).floor());
   final len = bars * bar;
-  var out = x.barAtOrAfter(a.last - len - bar + .001);
+  // The millisecond tolerance keeps a nearly perfect final bar. Bound
+  // it to physical EOF so it cannot ask the decoder for missing frames.
+  var out = m.min(a.last - len, x.barAtOrAfter(a.last - len - bar + .001));
   var inc = y.barAtOrAfter(b.first);
   final earliest = m.max(consumed, a.first) + .25;
   if (out < earliest || inc + len * r > b.last - 1) {
