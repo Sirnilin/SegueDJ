@@ -86,6 +86,43 @@ class Tune {
   final double first, last;
   final String? vocal, bed;
 
+  // The optional batch analyzer can prepare a set while the player is open.
+  // Reuse only complete stereo files for the exact same source revision.
+  static Tune? fromCache(String path, String dir, int index) {
+    try {
+      final raw = '$dir/$index.pcm';
+      final info = File('$dir/$index.json');
+      if (!info.existsSync()) return null;
+      final j = jsonDecode(info.readAsStringSync()) as Map;
+      final count = j['frames'] as int;
+      if (j['path'] != path ||
+          j['mtime'] != File(path).statSync().modified.millisecondsSinceEpoch ||
+          count < frames(8) ||
+          count > frames(3600) ||
+          File(raw).lengthSync() != 4 * count) {
+        return null;
+      }
+      final data = base64Decode(j['levels'] as String);
+      if (data.length != 8 * ((count + 4409) ~/ 4410)) return null;
+      final levels = Float64List.sublistView(data);
+      return Tune(
+        path,
+        raw,
+        count,
+        BeatGrid.fromJson(j['head']),
+        BeatGrid.fromJson(j['tail']),
+        j['key'] as int?,
+        j['energy'] as double,
+        j['gain'] as double,
+        levels,
+        (j['first'] as num).toDouble(),
+        (j['last'] as num).toDouble(),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
   double get seconds => framesCount / hz;
   String get title => fileTitle(path);
   String get tone => key == null ? '—' : keyLabel(key!);

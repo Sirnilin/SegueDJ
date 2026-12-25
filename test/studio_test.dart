@@ -80,6 +80,53 @@ void main() {
     File(empty).writeAsBytesSync(Uint8List(4 * frames(10)));
     expect(() => analyzeLocal('empty', empty), throwsFormatException);
   });
+  test('RF64 preserves a 30-hour timeline and exact RIFF boundary', () {
+    const limit = (0xffffffff - 36) ~/ 4;
+    expect(wavHeader(limit).length, 44);
+    expect(wavHeader(limit + 1).length, 80);
+    final count = frames(30 * 3600);
+    final header = wavHeader(count);
+    final bytes = ByteData.sublistView(header);
+    expect(String.fromCharCodes(header.take(4)), 'RF64');
+    expect(String.fromCharCodes(header.sublist(12, 16)), 'ds64');
+    expect(bytes.getUint64(20, Endian.little), count * 4 + 72);
+    expect(bytes.getUint64(28, Endian.little), count * 4);
+    expect(bytes.getUint64(36, Endian.little), count);
+    expect(bytes.getUint32(76, Endian.little), 0xffffffff);
+  });
+  test(
+    'Recursive folder keeps 632 unique files and skips separate stems',
+    () async {
+      final root = Directory('${dir.path}/collection')..createSync();
+      try {
+        for (var i = 0; i < 632; i++) {
+          File('${root.path}/album${i % 24}/$i.FLAC')
+              .createSync(recursive: true);
+        }
+        File('${root.path}/other.vocals.wav').createSync();
+        File('${root.path}/other.instrumental.wav').createSync();
+        File('${root.path}/notes.txt').createSync();
+        final items = await studioFolder(root.path);
+        expect(items.length, 632);
+        expect(items.toSet().length, 632);
+        final ordered = await studioFolder(root.path, first: items.last);
+        expect(ordered.first, items.last);
+        expect(ordered.skip(1), items.take(631));
+        final tracks = [for (final path in ordered) make(120, name: path)];
+        final queue = orderTunes(tracks, choice());
+        expect(queue.length, 632);
+        expect(queue.map((e) => e.path).toSet().length, 632);
+      } finally {
+        for (final file in root.listSync(recursive: true).whereType<File>()) {
+          file.deleteSync();
+        }
+        for (final d in root.listSync().whereType<Directory>()) {
+          d.deleteSync();
+        }
+        root.deleteSync();
+      }
+    },
+  );
   test('Both key and tempo influence ordering, first track stays', () {
     final a = make(120), b = make(121, key: 6), c = make(121), d = make(166);
     expect(orderTunes([a, d, b, c], choice()), [a, c, b, d]);
@@ -197,6 +244,12 @@ void main() {
       'Native libmpv decodes two files, renders and reopens the set',
       () async {
         MediaKit.ensureInitialized(libmpv: mpv);
+        final rf = File('${dir.path}/large.wav');
+        rf.writeAsBytesSync(wavHeader(frames(24), rf64: true));
+        rf.writeAsBytesSync(File(raw).readAsBytesSync(), mode: FileMode.append);
+        final rfPcm = '${dir.path}/rf.pcm';
+        await decodeStereo(rf.path, rfPcm);
+        expect(File(rfPcm).lengthSync(), File(raw).lengthSync());
         final wavs = <String>[];
         for (final i in [0, 1]) {
           final wav = File('${dir.path}/тест $i.wav');

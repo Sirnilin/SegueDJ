@@ -121,9 +121,11 @@ class _LocalFiles extends ConsumerWidget {
                           builder: (_) => Theme(
                             data: studioTheme(),
                             child: StudioScreen(
-                              initial: tracks.length <= 20
-                                  ? tracks.map((t) => t.id).toList()
-                                  : const [],
+                              initial: tracks
+                                  .map((t) => t.id)
+                                  .where(isStudioTrack)
+                                  .toSet()
+                                  .toList(),
                             ),
                           ),
                         ),

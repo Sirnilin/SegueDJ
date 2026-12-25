@@ -8,6 +8,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:segue/ui/screens/studio_screen.dart';
 
 void main() {
+  testWidgets('A whole library opens as a full set and remains scrollable', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1266, 683);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(),
+        home: StudioScreen(
+          initial: List.generate(632, (i) => 'music/track $i.flac'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Очередь  ·  632'), findsOneWidget);
+    expect(find.text('Собрать и слушать'), findsOneWidget);
+    expect(find.text('Послушать переходы'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   final shots = Platform.environment['DJ_SCREENSHOTS'];
   for (final size in [
     const Size(1280, 720),

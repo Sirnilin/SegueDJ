@@ -11,15 +11,20 @@ import 'core/app_visibility.dart';
 
 export 'app/app.dart' show SegueApp;
 
-Future<void> main() async {
+Future<void> main([List<String> args = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Platform.isWindows) {
+    final festival = args.length >= 2 && args.first == '--festival';
     runApp(
       MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Segue DJ',
         theme: studioTheme(),
-        home: StudioScreen(openLibrary: openLibrary),
+        home: StudioScreen(
+          openLibrary: openLibrary,
+          festivalFolder: festival ? args[1] : null,
+          firstTrack: festival && args.length >= 3 ? args[2] : null,
+        ),
       ),
     );
     return;

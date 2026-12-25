@@ -5,6 +5,25 @@ import 'dart:isolate';
 import 'package:media_kit/media_kit.dart';
 
 import 'studio_engine.dart';
+import '../local/local_library.dart' show audioExtensions;
+
+bool isStudioTrack(String path) =>
+    audioExtensions.contains(path.split('.').last.toLowerCase()) &&
+    !RegExp(
+      r'\.(vocals|instrumental)\.wav$',
+      caseSensitive: false,
+    ).hasMatch(path);
+
+Future<List<String>> studioFolder(String dir, {String? first}) async {
+  final files = await Directory(dir)
+      .list(recursive: true, followLinks: false)
+      .where((e) => e is File && isStudioTrack(e.path))
+      .map((e) => e.path)
+      .toList();
+  files.sort();
+  if (first != null && files.remove(first)) files.insert(0, first);
+  return files;
+}
 
 // Same silent libmpv PCM output as Segue's PcmDecoder. Keep both channels
 // and offload the full-rate processing to a worker.
@@ -72,15 +91,35 @@ Future<Session> _render(
   Choice choice,
   String output,
   SendPort channel,
-) => Isolate.run(
-  () => renderSession(tunes, choice, output, progress: channel.send),
-);
+) => Isolate.run(() {
+  final stop = File('$output.stop');
+  return renderSession(
+    tunes,
+    choice,
+    output,
+    progress: (i) {
+      if (stop.existsSync()) throw const FormatException('Сборка остановлена');
+      channel.send(i);
+    },
+  );
+});
 
 class StudioJob {
   static final _base = Directory(
     '${Directory.systemTemp.path}${Platform.pathSeparator}SegueDJ-studio-v1',
   );
-  bool cancelled = false;
+  bool _cancelled = false;
+  File? _stop;
+  bool get cancelled => _cancelled;
+  set cancelled(bool value) {
+    _cancelled = value;
+    if (value) {
+      try {
+        _stop?.createSync();
+      } on FileSystemException catch (_) {}
+    }
+  }
+
   final _files = <File>[];
   int _serial = 0;
   late final Directory _dir;
@@ -126,7 +165,7 @@ class StudioJob {
       try {
         await for (final f in d.list(followLinks: false)) {
           if (f is File &&
-              RegExp(r'^(play\.wav|[0-9]+\.pcm)$')
+              RegExp(r'^(play\.wav(\.stop)?|[0-9]+\.pcm)$')
                   .hasMatch(f.uri.pathSegments.last)) {
             await f.delete();
           }
@@ -155,6 +194,10 @@ class StudioJob {
     final out = File('${_dir.path}${Platform.pathSeparator}play.wav');
     _files.add(out);
     final tunes = <Tune>[];
+    final separate =
+        choice.prefer == Move.mash ||
+        (choice.prefer == null && choice.style == Style.mash);
+    final cache = separate ? null : Platform.environment['SEGUE_DJ_CACHE'];
     String? keep;
     try {
       for (final path in paths) {
@@ -162,6 +205,15 @@ class StudioJob {
           'Анализ · ${tunes.length + 1} / ${paths.length}    ${fileTitle(path)}',
           tunes.length / paths.length * .72,
         );
+        check();
+        final ready = cache == null
+            ? null
+            : Tune.fromCache(path, cache, tunes.length);
+        if (ready != null) {
+          tunes.add(ready);
+          if (tunes.length % 12 == 0) await Future<void>.delayed(Duration.zero);
+          continue;
+        }
         final data = await _decode(path);
         Future<String?> stem(String suffix) async {
           final base = path.substring(0, path.lastIndexOf('.'));
@@ -171,9 +223,6 @@ class StudioJob {
           return File(raw).lengthSync() >= File(data).lengthSync() ? raw : null;
         }
 
-        final separate =
-            choice.prefer == Move.mash ||
-            (choice.prefer == null && choice.style == Style.mash);
         final vocal = separate ? await stem('vocals') : null;
         final bed = separate ? await stem('instrumental') : null;
         tunes.add(await _scan(path, data, vocal, bed));
@@ -182,6 +231,7 @@ class StudioJob {
       final progress = ReceivePort();
       final channel = progress.sendPort;
       final output = out.path;
+      _files.add(_stop = File('$output.stop'));
       final total = tunes.length - 1;
       status('Сведение · 1 / $total', .72);
       progress.listen((i) {
@@ -198,6 +248,7 @@ class StudioJob {
         keep = output;
         return result;
       } finally {
+        _stop = null;
         progress.close();
       }
     } finally {

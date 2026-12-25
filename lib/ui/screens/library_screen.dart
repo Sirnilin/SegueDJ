@@ -26,6 +26,7 @@ import 'playlist_screen.dart';
 import '../widgets/artwork.dart';
 import 'settings_screen.dart';
 import 'studio_screen.dart';
+import '../../core/dj/studio_io.dart' show isStudioTrack;
 import '../../core/player/player.dart';
 
 import 'package:segue_core/l10n.dart';

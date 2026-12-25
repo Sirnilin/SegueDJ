@@ -46,12 +46,22 @@ ThemeData studioTheme() => ThemeData(
 
 String _time(double value) {
   final n = value.floor().clamp(0, 10000000);
-  return '${n ~/ 60}:${(n % 60).toString().padLeft(2, '0')}';
+  final minutes = n < 3600
+      ? '${n ~/ 60}'
+      : '${n ~/ 3600}:${((n ~/ 60) % 60).toString().padLeft(2, '0')}';
+  return '$minutes:${(n % 60).toString().padLeft(2, '0')}';
 }
 
 class StudioScreen extends StatefulWidget {
-  const StudioScreen({super.key, this.initial = const [], this.openLibrary});
+  const StudioScreen({
+    super.key,
+    this.initial = const [],
+    this.openLibrary,
+    this.festivalFolder,
+    this.firstTrack,
+  });
   final List<String> initial;
+  final String? festivalFolder, firstTrack;
   final Future<void> Function()? openLibrary;
   @override
   State<StudioScreen> createState() => _StudioState();
@@ -113,7 +123,15 @@ class _StudioState extends State<StudioScreen> {
   void initState() {
     super.initState();
     paths = List.of(widget.initial);
-    _readVotes().ignore();
+    if (paths.length > 60) preview = false;
+    final folder = widget.festivalFolder;
+    if (folder == null) {
+      _readVotes().ignore();
+    } else {
+      style = Style.festival;
+      preview = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _playFolder(folder));
+    }
     StudioJob.cleanOld().ignore();
     life = AppLifecycleListener(
       onExitRequested: () async {
@@ -121,6 +139,22 @@ class _StudioState extends State<StudioScreen> {
         return AppExitResponse.exit;
       },
     );
+  }
+
+  Future<void> _playFolder(String folder) async {
+    try {
+      await _readVotes().catchError((Object _) {});
+      final found = await studioFolder(folder, first: widget.firstTrack);
+      if (!mounted || busy || paths.isNotEmpty) return;
+      if (found.length < 2) {
+        say('В папке меньше двух аудиофайлов');
+        return;
+      }
+      setState(() => paths.addAll(found));
+      await start();
+    } catch (e) {
+      if (mounted) say('Не удалось открыть папку. $e');
+    }
   }
 
   Future<void> closeDeck() async {
@@ -164,18 +198,7 @@ class _StudioState extends State<StudioScreen> {
           dialogTitle: 'Папка с музыкой',
         );
         if (dir == null) return;
-        files = await Directory(dir)
-            .list(followLinks: false)
-            .where(
-              (e) =>
-                  e is File &&
-                  audioExtensions.contains(
-                    e.path.split('.').last.toLowerCase(),
-                  ),
-            )
-            .map((e) => e.path)
-            .toList();
-        files.sort();
+        files = await studioFolder(dir);
       } else {
         final picked = await FilePicker.pickFiles(
           type: FileType.custom,
@@ -186,25 +209,15 @@ class _StudioState extends State<StudioScreen> {
         files = picked.map((f) => f.path).whereType<String>().toList();
       }
       if (!mounted || busy) return;
-      final unique = files
-          .where(
-            (s) =>
-                !paths.contains(s) &&
-                !RegExp(
-                  r'\.(vocals|instrumental)\.wav$',
-                  caseSensitive: false,
-                ).hasMatch(s),
-          )
-          .toSet();
+      final unique = files.where(isStudioTrack).toSet()..removeAll(paths);
       if (unique.isEmpty) {
         say('Новых аудиофайлов не найдено');
         return;
       }
-      if (paths.length + unique.length > 60) {
-        say('Для одного сета выбери до 60 файлов');
-        return;
-      }
-      modify(() => paths.addAll(unique));
+      modify(() {
+        if (paths.isEmpty && unique.length > 60) preview = false;
+        paths.addAll(unique);
+      });
     } catch (e) {
       say('Не удалось открыть файлы. $e');
     }

@@ -199,25 +199,37 @@ Int16List mixPair(Tune a, Tune b, Link plan, double strength) {
   return out;
 }
 
-Uint8List wavHeader(int count) {
-  final data = ByteData(44);
+// RF64 retains the same stereo PCM. ds64 stores the three lengths which
+// no longer fit in RIFF's 32-bit fields for a multi-hour set.
+Uint8List wavHeader(int count, {bool rf64 = false}) {
+  final large = rf64 || count * 4 + 36 > 0xffffffff;
+  final data = ByteData(large ? 80 : 44);
   void tag(int p, String label) =>
       data.buffer.asUint8List().setRange(p, p + 4, label.codeUnits);
   void d(int p, int v) => data.setUint32(p, v, Endian.little);
   void s(int p, int v) => data.setUint16(p, v, Endian.little);
-  tag(0, 'RIFF');
-  d(4, count * 4 + 36);
+  tag(0, large ? 'RF64' : 'RIFF');
+  d(4, large ? 0xffffffff : count * 4 + 36);
   tag(8, 'WAVE');
-  tag(12, 'fmt ');
-  d(16, 16);
-  s(20, 1);
-  s(22, 2);
-  d(24, hz);
-  d(28, hz * 4);
-  s(32, 4);
-  s(34, 16);
-  tag(36, 'data');
-  d(40, count * 4);
+  if (large) {
+    tag(12, 'ds64');
+    d(16, 28);
+    data.setUint64(20, count * 4 + 72, Endian.little);
+    data.setUint64(28, count * 4, Endian.little);
+    data.setUint64(36, count, Endian.little);
+    d(44, 0);
+  }
+  final start = large ? 48 : 12;
+  tag(start, 'fmt ');
+  d(start + 4, 16);
+  s(start + 8, 1);
+  s(start + 10, 2);
+  d(start + 12, hz);
+  d(start + 16, hz * 4);
+  s(start + 20, 4);
+  s(start + 22, 16);
+  tag(start + 24, 'data');
+  d(start + 28, large ? 0xffffffff : count * 4);
   return data.buffer.asUint8List();
 }
 
@@ -239,19 +251,17 @@ class Session {
 }
 
 class _Sink {
-  _Sink(this.file);
+  _Sink(this.file, this.peakFrames);
   final RandomAccessFile file;
+  final int peakFrames;
   int size = 0;
   final peaks = <double>[];
   int _peak = 0;
   void audio(Int16List samples) {
-    if (size + samples.length ~/ 2 > 1073741800) {
-      throw StateError('Сет превышает 4 ГБ. Выбери меньше треков.');
-    }
     file.writeFromSync(Uint8List.sublistView(samples));
     for (var i = 0; i < samples.length; i += 2) {
       _peak = m.max(_peak, m.max(samples[i].abs(), samples[i + 1].abs()));
-      if (++size % 2205 == 0) {
+      if (++size % peakFrames == 0) {
         peaks.add(_peak / 32768);
         _peak = 0;
       }
@@ -293,35 +303,47 @@ Session renderSession(
 }) {
   final ordered = orderTunes(tunes, c);
   if (ordered.length < 2) throw ArgumentError('Добавь два трека');
+  // Plan the complete timeline before opening the output. This selects the
+  // right header even for previews, where song fragments may be repeated.
   final cues = <Cue>[];
-  final file = File(path)..createSync(exclusive: true);
-  final writer = _Sink(file.openSync(mode: FileMode.write));
+  final spans = <({int start, int stop, int next, int end})>[];
   var cursor = frames(ordered.first.first);
+  var total = 0;
+  for (var i = 0; i < ordered.length - 1; i++) {
+    final a = ordered[i], b = ordered[i + 1];
+    final plan = planLink(a, b, c, i, consumed: cursor / hz);
+    final stop = frames(plan.atA);
+    if (c.preview) cursor = m.max(frames(a.first), stop - frames(5));
+    total += m.max(0, stop - cursor);
+    cues.add(Cue(a, b, plan, total / hz));
+    final next = frames(plan.atB) + frames(plan.length * plan.rate);
+    final end = c.preview
+        ? m.min(frames(b.last), next + frames(5))
+        : i == ordered.length - 2
+        ? frames(b.last)
+        : next;
+    spans.add((start: cursor, stop: stop, next: next, end: end));
+    total += frames(plan.length) + m.max(0, end - next);
+    cursor = next;
+  }
+  final file = File(path)..createSync(exclusive: true);
+  final writer = _Sink(
+    file.openSync(mode: FileMode.write),
+    m.max(2205, (total + 16383) ~/ 16384),
+  );
   try {
-    writer.file.writeFromSync(wavHeader(0));
+    writer.file.writeFromSync(wavHeader(total));
     for (var i = 0; i < ordered.length - 1; i++) {
       final a = ordered[i], b = ordered[i + 1];
       progress?.call(i);
-      final plan = planLink(a, b, c, i, consumed: cursor / hz);
-      final stop = frames(plan.atA);
-      if (c.preview) cursor = m.max(frames(a.first), stop - frames(5));
-      writer.dry(a, cursor, stop, fadeIn: i == 0 || c.preview);
-      cues.add(Cue(a, b, plan, writer.size / hz));
-      writer.audio(mixPair(a, b, plan, c.amount));
-      cursor = frames(plan.atB) + frames(plan.length * plan.rate);
-      if (c.preview || i == ordered.length - 2) {
-        writer.dry(
-          b,
-          cursor,
-          c.preview
-              ? m.min(frames(b.last), cursor + frames(5))
-              : frames(b.last),
-          fadeOut: true,
-        );
-      }
+      final span = spans[i];
+      writer.dry(a, span.start, span.stop, fadeIn: i == 0 || c.preview);
+      writer.audio(mixPair(a, b, cues[i].link, c.amount));
+      writer.dry(b, span.next, span.end, fadeOut: true);
     }
-    writer.file.setPositionSync(0);
-    writer.file.writeFromSync(wavHeader(writer.size));
+    if (writer.size != total) {
+      throw StateError('Длина результата не совпала с расчётом');
+    }
   } finally {
     writer.file.closeSync();
   }

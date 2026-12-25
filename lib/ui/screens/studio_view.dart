@@ -30,7 +30,7 @@ Widget _box(Widget child, {bool tinted = false}) => DecoratedBox(
           )
         : null,
   ),
-  child: child,
+  child: Material(type: MaterialType.transparency, child: child),
 );
 
 extension _View on _StudioState {
@@ -54,12 +54,19 @@ extension _View on _StudioState {
           Text('Локальный сет', style: _font(14, color: _muted)),
         ],
         const Spacer(),
-        TextButton.icon(
-          onPressed: busy ? null : leave,
-          style: TextButton.styleFrom(foregroundColor: _light),
-          icon: const Icon(Icons.library_music_outlined, size: 19),
-          label: Text(widget.openLibrary == null ? 'Назад' : 'Библиотека'),
-        ),
+        if (MediaQuery.sizeOf(context).width < 500)
+          IconButton(
+            onPressed: busy ? null : leave,
+            icon: const Icon(Icons.library_music_outlined),
+            tooltip: widget.openLibrary == null ? 'Назад' : 'Библиотека',
+          )
+        else
+          TextButton.icon(
+            onPressed: busy ? null : leave,
+            style: TextButton.styleFrom(foregroundColor: _light),
+            icon: const Icon(Icons.library_music_outlined, size: 19),
+            label: Text(widget.openLibrary == null ? 'Назад' : 'Библиотека'),
+          ),
       ],
     ),
   );
@@ -329,7 +336,7 @@ extension _View on _StudioState {
                           right: 6,
                         ),
                         leading: SizedBox(
-                          width: 26,
+                          width: rows.length < 1000 ? 30 : 42,
                           child: Center(
                             child: active
                                 ? const Icon(
@@ -558,7 +565,7 @@ extension _View on _StudioState {
                 ? 'Стемы .vocals.wav и .instrumental.wav рядом с треком. Без них — стереомикс.'
                 : preview
                 ? 'Короткая версия для проверки стыков. При разном темпе переход будет мягче.'
-                : 'Полный сет. Понадобится примерно 20 МБ временного места на минуту музыки.',
+                : 'Полный сет · около 20 МБ на минуту. Для длинного микса автоматически включится RF64.',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: _font(12, color: _muted),
